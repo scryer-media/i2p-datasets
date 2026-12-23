@@ -54,10 +54,11 @@ jobs:
             exit 1
           fi
           NUMBER="${TAG#v}"
-          last="$(gh release list --repo "$GITHUB_REPOSITORY" --limit 1000 --json tagName \
-            --jq '[.[].tagName | select(test("^v[1-9][0-9]*$")) | ltrimstr("v") | tonumber] | max // 0')"
-          if [ "$NUMBER" -ne "$((last + 1))" ]; then
-            echo "the last release is v$last; the next is v$((last + 1))" >&2
+          # Every other release tag is lower, so numbers only go up. A tag
+          # whose release failed keeps its number.
+          last="$(git tag --list 'v*' | grep -E '^v[1-9][0-9]{0,8}$' | grep -vxF "$TAG" | cut -c2- | sort -n | tail -n 1 || true)"
+          if [ "$NUMBER" -le "${last:-0}" ]; then
+            echo "tag v$last exists; the next release number is above it" >&2
             exit 1
           fi
 
