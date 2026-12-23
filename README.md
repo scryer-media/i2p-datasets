@@ -12,14 +12,15 @@ Data lists for the I2P router in [Weaver](https://github.com/scryer-media/weaver
 
 ## Releases
 
-A release is run from `main` and is numbered `v1`, `v2` and so on. It holds
-the list and its Sigstore bundle, `i2p-starter-list.json.sigstore.json`. The
-list is signed by `.github/workflows/release.yml` of this repository on `main`:
+A release is a tag `v<number>` on a commit of `main`, numbered in order. It
+holds the list and its Sigstore bundle, `i2p-starter-list.json.sigstore.json`.
+The list is signed by `.github/workflows/release.yml` of this repository at
+that tag:
 
 ```sh
 cosign verify-blob \
   --bundle i2p-starter-list.json.sigstore.json \
-  --certificate-identity https://github.com/scryer-media/i2p-datasets/.github/workflows/release.yml@refs/heads/main \
+  --certificate-identity https://github.com/scryer-media/i2p-datasets/.github/workflows/release.yml@refs/tags/v2 \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com \
   i2p-starter-list.json
 ```
