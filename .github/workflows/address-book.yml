@@ -13,7 +13,7 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  REGISTRY_URL: http://shx5vqsw7usdaunyzr2qmes2fq37oumybpudrd4jjj4e4vk4uusa.b32.i2p/hosts.txt
+  REGISTRY_URL: http://shx5vqsw7usdaunyzr2qmes2fq37oumybpudrd4jjj4e4vk4uusa.b32.i2p/export/hosts.txt
 
 jobs:
   build:
