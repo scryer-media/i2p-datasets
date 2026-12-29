@@ -1,17 +1,26 @@
 #!/usr/bin/env python3
-"""Checks i2p-starter-list.json against the rules Weaver applies on import.
+"""Checks the lists against the rules Weaver applies on import.
 
-Exit status 0 when the list passes, 1 with one line per problem otherwise.
+Usage: python3 tools/check.py [file ...]
+
+A file named i2p-address-book.json is checked as the address book, any other
+file as the starter list. With no argument the starter list is checked.
+Exit status 0 when every list passes, 1 with one line per problem otherwise.
 """
 import base64
 import json
+import os
 import re
 import sys
 
+STARTER_LIST = "i2p-starter-list.json"
+ADDRESS_BOOK = "i2p-address-book.json"
 MAX_BYTES = 1 << 20
 MAX_SOURCES = 32
 MAX_SIGNERS = 32
 MAX_NAMES = 1000
+MAX_BOOK_BYTES = 16 << 20
+MAX_BOOK_NAMES = 100_000
 URL = re.compile(r"^https://[^/@?#\s]+(?:/[^?#\s]*)?$")
 MODULUS = re.compile(r"^[A-Za-z0-9+/]{683}=$")
 NAME = re.compile(
@@ -21,6 +30,8 @@ NAME = re.compile(
 ADDRESS = re.compile(r"^[a-zA-Z0-9~-]+={0,2}$")
 # 256-byte public key, 128-byte signing key, 3-byte certificate header.
 MIN_DESTINATION = 387
+# 256 bits in 52 characters: the last one carries a single bit.
+B32 = re.compile(r"[a-z2-7]{51}[aq]")
 
 
 def no_duplicate_keys(pairs):
@@ -125,13 +136,57 @@ def check(raw):
     return problems
 
 
+def is_name(name):
+    return len(name) <= 255 and name == name.lower() and NAME.fullmatch(name) is not None
+
+
+def check_address_book(raw):
+    problems = []
+    if len(raw) > MAX_BOOK_BYTES:
+        return [f"the list is {len(raw)} bytes; the limit is {MAX_BOOK_BYTES}"]
+    try:
+        doc = json.loads(raw.decode("utf-8"), object_pairs_hook=no_duplicate_keys)
+    except (UnicodeDecodeError, ValueError) as error:
+        return [f"not a UTF-8 JSON document: {error}"]
+    if not isinstance(doc, dict) or set(doc) != {"version", "names"}:
+        return ["the top level must hold exactly version and names"]
+    if type(doc["version"]) is not int or doc["version"] != 1:
+        problems.append("version must be 1")
+    names = doc["names"]
+    if not isinstance(names, list):
+        return problems + ["names must be an array"]
+    if len(names) > MAX_BOOK_NAMES:
+        return problems + [f"names must hold at most {MAX_BOOK_NAMES} entries"]
+
+    hosts = set()
+    previous = ""
+    for i, entry in enumerate(names):
+        where = f"names[{i}]"
+        got = fields(entry, ("name", "b32"), where, problems)
+        if got is None:
+            continue
+        name, b32 = got
+        if not is_name(name):
+            problems.append(f"{where}: name must be a lowercase .i2p name that is not a .b32.i2p name")
+        if not B32.fullmatch(b32):
+            problems.append(f"{where}: b32 must be a SHA-256 hash in 52 lowercase base32 characters")
+        if name < previous:
+            problems.append(f"{where}: names must be sorted")
+        previous = name
+        unique(hosts, name, where, "name", problems)
+    return problems
+
+
 def main(argv):
-    path = argv[1] if len(argv) > 1 else "i2p-starter-list.json"
-    with open(path, "rb") as file:
-        problems = check(file.read())
-    for problem in problems:
-        print(problem, file=sys.stderr)
-    return 1 if problems else 0
+    failed = False
+    for path in argv[1:] or (STARTER_LIST,):
+        rules = check_address_book if os.path.basename(path) == ADDRESS_BOOK else check
+        with open(path, "rb") as file:
+            problems = rules(file.read())
+        for problem in problems:
+            print(f"{path}: {problem}", file=sys.stderr)
+        failed = failed or bool(problems)
+    return 1 if failed else 0
 
 
 if __name__ == "__main__":
