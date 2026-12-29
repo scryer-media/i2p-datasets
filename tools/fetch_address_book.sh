@@ -29,19 +29,35 @@ sudo -u i2pd /usr/bin/i2pd --service \
   < /dev/null &
 router=$!
 
-# A new router needs some minutes to join before the registry answers.
+# A new router needs some minutes to join before the registry answers, and a
+# stream can end early with nothing to show it. A download counts when it
+# holds enough names and the one before it was the same, byte for byte.
+fetch() {
+  curl --proxy http://127.0.0.1:4444 --proto '=http' \
+    --fail --silent --show-error --max-filesize 33554432 --max-time 120 \
+    --output "$RUNNER_TEMP/hosts.txt" "$REGISTRY_URL" &&
+    python3 tools/address_book.py "$RUNNER_TEMP/hosts.txt" i2p-address-book.json --min-names 500
+}
 SECONDS=0
-until curl --proxy http://127.0.0.1:4444 --proto '=http' \
-  --fail --silent --show-error --max-filesize 33554432 --max-time 120 \
-  --output "$RUNNER_TEMP/hosts.txt" "$REGISTRY_URL"; do
-  sleep 15
+last=
+while true; do
+  if fetch; then
+    this="$(sha256sum < "$RUNNER_TEMP/hosts.txt")"
+    if [ "$this" = "$last" ]; then
+      break
+    fi
+    last="$this"
+  else
+    last=
+    sleep 15
+  fi
   if ! pgrep -u i2pd > /dev/null; then
     echo "the I2P router stopped" >&2
     exit 1
   fi
   # Leave room for one whole attempt inside 20 minutes.
   if [ "$SECONDS" -gt 1080 ]; then
-    echo "the registry did not answer within 20 minutes" >&2
+    echo "the registry did not answer in full within 20 minutes" >&2
     exit 1
   fi
 done
@@ -58,5 +74,4 @@ if pgrep -u i2pd > /dev/null; then
   exit 1
 fi
 
-python3 tools/address_book.py "$RUNNER_TEMP/hosts.txt" i2p-address-book.json --min-names 500
 python3 tools/check.py i2p-address-book.json
