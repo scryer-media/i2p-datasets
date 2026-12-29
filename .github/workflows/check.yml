@@ -17,5 +17,5 @@ jobs:
           persist-credentials: false
       - name: Check the list
         run: python3 tools/check.py i2p-starter-list.json
-      - name: Test the checker
+      - name: Test the tools
         run: python3 tools/test_check.py

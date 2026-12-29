@@ -1,0 +1,32 @@
+name: address-book
+
+# Builds the address book as a release would, without signing or publishing
+# it, to show that the registry can be reached.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: address-book
+  cancel-in-progress: true
+
+env:
+  REGISTRY_URL: http://shx5vqsw7usdaunyzr2qmes2fq37oumybpudrd4jjj4e4vk4uusa.b32.i2p/hosts.txt
+
+jobs:
+  build:
+    if: github.repository == 'scryer-media/i2p-datasets'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: Fetch the address book
+        run: bash tools/fetch_address_book.sh
+
+      - name: Count the names
+        run: python3 -c 'import json; print(len(json.load(open("i2p-address-book.json"))["names"]), "names")'
