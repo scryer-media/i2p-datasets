@@ -12,7 +12,7 @@ Data lists for the I2P router in [Weaver](https://github.com/scryer-media/weaver
 
 `i2p-address-book.json` maps `.i2p` names to addresses. It is not kept in the
 repository: each release builds it from the I2P name registry, `reg.i2p`, at
-`http://shx5vqsw7usdaunyzr2qmes2fq37oumybpudrd4jjj4e4vk4uusa.b32.i2p/hosts.txt`.
+`http://shx5vqsw7usdaunyzr2qmes2fq37oumybpudrd4jjj4e4vk4uusa.b32.i2p/export/hosts.txt`.
 
 ```json
 {"version":1,"names":[{"name":"example.i2p","b32":"<52 characters>"}]}
